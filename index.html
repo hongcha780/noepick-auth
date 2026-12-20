@@ -139,11 +139,16 @@
   var remaining = [];
   var errorCode = '';
   var errorDesc = '';
+  var ticketSaved = false;
 
   for (var i = 0; i < pairs.length; i++) {
     var p = pairs[i];
     if (p.key === 'app_redirect') {
       appRedirect = p.value;
+      continue;
+    }
+    if (p.key === 'ticket_saved') {
+      ticketSaved = p.value === '1';
       continue;
     }
     remaining.push(p.rawKey + '=' + p.rawVal);
@@ -168,13 +173,19 @@
   if (errorCode) {
     statusEl.textContent = '로그인 오류: ' + (errorDesc || errorCode);
     statusEl.className = 'status error';
+  } else if (ticketSaved) {
+    statusEl.textContent = '로그인 완료! 잠시 후 자동으로 닫히며, 안 닫히면 상단 X(닫기)를 눌러 뇌픽 앱으로 돌아가 주세요.';
   } else {
     statusEl.textContent = '로그인 완료! 아래 버튼을 누르면 뇌픽 앱으로 돌아가요.';
   }
 
-  setTimeout(function () {
-    window.location.href = targetUrl;
-  }, 120);
+  // ticket_saved=1 이면 앱이 폴링으로 로그인 결과를 받아 브라우저를 직접 닫는다.
+  // 여기서 exp:// 로 자동 리다이렉트하면 Android 브라우저가 막아 빈 화면이 될 수 있으므로 시도하지 않는다.
+  if (!ticketSaved) {
+    setTimeout(function () {
+      window.location.href = targetUrl;
+    }, 120);
+  }
 })();
 </script>
 </body>
