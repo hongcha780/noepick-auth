@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex, nofollow">
+<title>뇌픽 로그인 연결</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background: #0D101B;
+    color: #F4F5FA;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", Roboto, sans-serif;
+  }
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+  }
+  .card {
+    width: 100%;
+    max-width: 380px;
+    background: #171B2B;
+    border: 1px solid #262C44;
+    border-radius: 22px;
+    padding: 36px 24px 28px;
+    text-align: center;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  }
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 72px;
+    height: 72px;
+    margin-bottom: 18px;
+    border-radius: 20px;
+    background: #5144EC;
+    font-size: 38px;
+    line-height: 1;
+  }
+  h1 {
+    margin: 0 0 10px;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .status {
+    margin: 0 0 26px;
+    min-height: 48px;
+    font-size: 16px;
+    line-height: 1.5;
+    color: #C9CEE6;
+    word-break: keep-all;
+  }
+  .status.error { color: #FF9A9A; }
+  .go {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 58px;
+    padding: 14px 18px;
+    border-radius: 16px;
+    background: #6C5CE7;
+    color: #FFFFFF;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    text-decoration: none;
+    box-shadow: 0 8px 24px rgba(108, 92, 231, 0.4);
+  }
+  .go:active { transform: scale(0.98); background: #5A4BD6; }
+  .hint {
+    margin: 16px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #8A92B2;
+    word-break: keep-all;
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="logo" aria-hidden="true">🧠</div>
+  <h1>뇌픽 로그인</h1>
+  <p id="status" class="status">로그인 정보를 확인하고 있어요...</p>
+  <a id="go" class="go" href="noepick://auth/callback">뇌픽 앱으로 돌아가기</a>
+  <p class="hint">잠시 후 자동으로 앱으로 돌아가요.<br>안 열리면 위 버튼을 눌러 주세요.</p>
+  <noscript><p class="hint">스크립트가 꺼져 있어 자동으로 돌아갈 수 없어요. 버튼을 눌러 앱으로 돌아가 주세요.</p></noscript>
+</main>
+<script>
+(function () {
+  'use strict';
+  var FALLBACK_REDIRECT = 'noepick://auth/callback';
+  var statusEl = document.getElementById('status');
+  var goEl = document.getElementById('go');
+
+  function safeDecode(s) {
+    try {
+      return decodeURIComponent(String(s).replace(/\+/g, ' '));
+    } catch (e) {
+      return String(s).replace(/\+/g, ' ');
+    }
+  }
+
+  function parseHash(hash) {
+    var raw = String(hash || '');
+    if (raw.charAt(0) === '#') raw = raw.slice(1);
+    if (!raw) return [];
+    var out = [];
+    var parts = raw.split('&');
+    for (var i = 0; i < parts.length; i++) {
+      var part = parts[i];
+      if (!part) continue;
+      var eq = part.indexOf('=');
+      var rawKey = eq >= 0 ? part.slice(0, eq) : part;
+      var rawVal = eq >= 0 ? part.slice(eq + 1) : '';
+      out.push({
+        key: safeDecode(rawKey),
+        value: safeDecode(rawVal),
+        rawKey: rawKey,
+        rawVal: rawVal
+      });
+    }
+    return out;
+  }
+
+  var pairs = parseHash(window.location.hash);
+  var appRedirect = '';
+  var remaining = [];
+  var errorCode = '';
+  var errorDesc = '';
+
+  for (var i = 0; i < pairs.length; i++) {
+    var p = pairs[i];
+    if (p.key === 'app_redirect') {
+      appRedirect = p.value;
+      continue;
+    }
+    remaining.push(p.rawKey + '=' + p.rawVal);
+    if (p.key === 'error') errorCode = p.value;
+    if (p.key === 'error_description') errorDesc = p.value;
+  }
+
+  var redirectOk =
+    appRedirect.indexOf('exp://') === 0 || appRedirect.indexOf('noepick://') === 0;
+  if (!redirectOk) appRedirect = FALLBACK_REDIRECT;
+
+  var remainingQs = remaining.join('&');
+  var targetUrl = appRedirect + (remainingQs ? '#' + remainingQs : '');
+
+  goEl.setAttribute('href', targetUrl);
+
+  if (pairs.length === 0) {
+    statusEl.textContent = '로그인 정보가 없어요. 뇌픽 앱에서 다시 로그인을 해 주세요.';
+    return;
+  }
+
+  if (errorCode) {
+    statusEl.textContent = '로그인 오류: ' + (errorDesc || errorCode);
+    statusEl.className = 'status error';
+  } else {
+    statusEl.textContent = '로그인 완료! 아래 버튼을 누르면 뇌픽 앱으로 돌아가요.';
+  }
+
+  setTimeout(function () {
+    window.location.href = targetUrl;
+  }, 120);
+})();
+</script>
+</body>
+</html>
