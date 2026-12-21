@@ -161,9 +161,21 @@
   if (!redirectOk) appRedirect = FALLBACK_REDIRECT;
 
   var remainingQs = remaining.join('&');
-  var targetUrl = appRedirect + (remainingQs ? '#' + remainingQs : '');
+  var tokenUrl = appRedirect + (remainingQs ? '#' + remainingQs : '');
+  // ticket_saved=1 이면 앱이 티켓 폴링으로 로그인 결과를 받아가므로,
+  // '뇌픽 앱으로 돌아가기' 버튼 링크에는 토큰을 싣지 않는다.
+  // (토큰이 박힌 링크가 브라우저 탭에 남아 다시 눌리면, 이미 로그아웃된 옛 세션 토큰이
+  //  앱에 다시 들어와 'Auth session missing!' 오류를 내고 현재 세션까지 지워 버린다)
+  var targetUrl = ticketSaved ? appRedirect : tokenUrl;
 
   goEl.setAttribute('href', targetUrl);
+
+  // 주소창의 해시(토큰 포함)를 바로 지워서 새로고침·뒤로가기로 옛 응답이 재생되지 않게 한다.
+  try {
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  } catch (e) {}
 
   if (pairs.length === 0) {
     statusEl.textContent = '로그인 정보가 없어요. 뇌픽 앱에서 다시 로그인을 해 주세요.';
@@ -183,7 +195,7 @@
   // 여기서 exp:// 로 자동 리다이렉트하면 Android 브라우저가 막아 빈 화면이 될 수 있으므로 시도하지 않는다.
   if (!ticketSaved) {
     setTimeout(function () {
-      window.location.href = targetUrl;
+      window.location.href = tokenUrl;
     }, 120);
   }
 })();
